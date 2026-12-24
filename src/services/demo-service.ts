@@ -7,8 +7,10 @@ import { matchDemoTemplate } from "@/data/demo-templates";
 import { getBusinessWithSources } from "./business-service";
 import { getLatestWebsiteAudit } from "./website-service";
 import { fetchPlaceDetails, PlaceDetails } from "./discovery/providers/google-maps-provider";
+import { statusAfterMessage } from "./crm-service";
 import { Business } from "@/types/business";
-import { DemoAction, DemoFollowUp, DemoView, DemoViewStat } from "@/types/demo";
+import { CrmStatus } from "@/types/crm";
+import { DemoAction, DemoContactUndo, DemoItem, DemoPitch, DemoView, DemoViewStat } from "@/types/demo";
 
 export type DemoFields = {
   demo_template: string | null;
@@ -65,12 +67,13 @@ export async function createDemoPrompt(
   return { prompt, warning };
 }
 
-/** A new slug means a new demo: its dates and view counters restart. */
+/** A new slug means a new demo: its dates, view counters and texts restart. */
 export async function saveDemo(
   businessId: string,
   template: string,
   slug: string,
-  url: string
+  url: string,
+  pitch?: DemoPitch
 ): Promise<DemoFields> {
   const { data: current, error: readError } = await supabaseAdmin
     .from("businesses")
@@ -92,7 +95,9 @@ export async function saveDemo(
         demo_sent_at: null,
         demo_view_count: 0,
         demo_last_viewed_at: null,
+        demo_pitch: null,
       }),
+      ...(pitch && { demo_pitch: pitch }),
     })
     .eq("id", businessId)
     .select(DEMO_FIELDS)
@@ -140,47 +145,80 @@ export async function getDemoViews(businessId: string, slug: string): Promise<De
   return data;
 }
 
-const FOLLOW_UP_AFTER_MS = 5 * 24 * 60 * 60 * 1000;
-
-/**
- * Sent demos waiting for a follow-up, most interested first: opened since the last contact, or no
- * contact for five days. Leads excluded as unreachable by phone stay in, because the demo reached them.
- */
-export async function getDemosToFollowUp(): Promise<DemoFollowUp[]> {
+export async function getDemos(): Promise<DemoItem[]> {
   const { data, error } = await supabaseAdmin
     .from("businesses")
     .select(
-      "id, name, category, phone, demo_url, demo_slug, demo_sent_at, last_contacted_at, is_excluded, demo_views(slug, country, duration_seconds, actions, created_at)"
+      "id, name, category, district, phone, rating, review_count, crm_status, last_contacted_at, is_excluded, exclusion_reason, demo_template, demo_slug, demo_url, demo_created_at, demo_sent_at, demo_deleted_at, demo_pitch, demo_views(slug, country, duration_seconds, actions, created_at)"
     )
     .not("demo_url", "is", null)
-    .not("demo_sent_at", "is", null)
-    .is("demo_deleted_at", null)
-    .not("crm_status", "in", '("WON","LOST")')
-    .or("is_excluded.eq.false,exclusion_reason.eq.invalid_number");
+    .order("demo_created_at", { ascending: false });
   if (error) throw new Error(error.message);
 
-  type Row = Pick<DemoFollowUp, "id" | "name" | "category" | "phone" | "demo_url" | "demo_sent_at"> & {
-    demo_slug: string;
-    last_contacted_at: string | null;
-    is_excluded: boolean;
-    demo_views: DemoViewStat[];
-  };
+  type Row = Omit<DemoItem, "interest"> & { demo_slug: string; demo_views: DemoViewStat[] };
+  return (data as Row[]).map(({ demo_slug, demo_views, ...demo }) => ({
+    ...demo,
+    interest: summarizeDemoViews(demo_views, demo_slug),
+  }));
+}
 
-  return (data as Row[])
-    .map(({ demo_slug, last_contacted_at, is_excluded, demo_views, ...lead }) => {
-      const interest = summarizeDemoViews(demo_views, demo_slug);
-      const lastContact = Math.max(Date.parse(lead.demo_sent_at), last_contacted_at ? Date.parse(last_contacted_at) : 0);
-      const viewedSinceContact = !!interest.lastViewedAt && Date.parse(interest.lastViewedAt) > lastContact;
-      const isDue = viewedSinceContact || Date.now() - lastContact > FOLLOW_UP_AFTER_MS;
-      return { isDue, demo: { ...lead, unreachable: is_excluded, interest } };
+/** Logs the first message or a follow-up. The first one also marks the demo as sent. */
+export async function logDemoMessage(
+  businessId: string,
+  message: string,
+  channel: "whatsapp" | "other"
+): Promise<{ contactedAt: string; nextStatus: CrmStatus; undo: DemoContactUndo }> {
+  const { data: current, error: readError } = await supabaseAdmin
+    .from("businesses")
+    .select("crm_status, last_contacted_at, demo_sent_at")
+    .eq("id", businessId)
+    .single();
+  if (readError) throw new Error(readError.message);
+
+  const previous = current as Omit<DemoContactUndo, "activityId">;
+  const contactedAt = new Date().toISOString();
+  const nextStatus = statusAfterMessage(previous.crm_status);
+
+  const { data: activity, error: insertError } = await supabaseAdmin
+    .from("lead_activities")
+    .insert({
+      business_id: businessId,
+      type: channel === "whatsapp" ? "whatsapp" : "note",
+      outcome: channel === "whatsapp" ? "sent" : null,
+      content: message,
+      metadata: { previous_status: previous.crm_status, new_status: nextStatus },
     })
-    .filter((r) => r.isDue)
-    .map((r) => r.demo)
-    .sort(
-      (a, b) =>
-        b.interest.score - a.interest.score ||
-        (b.interest.lastViewedAt ?? "").localeCompare(a.interest.lastViewedAt ?? "")
-    );
+    .select("id")
+    .single();
+  if (insertError) throw new Error(insertError.message);
+
+  const { error } = await supabaseAdmin
+    .from("businesses")
+    .update({
+      crm_status: nextStatus,
+      last_contacted_at: contactedAt,
+      demo_sent_at: previous.demo_sent_at ?? contactedAt,
+    })
+    .eq("id", businessId);
+  if (error) throw new Error(error.message);
+
+  return { contactedAt, nextStatus, undo: { ...previous, activityId: activity.id } };
+}
+
+export async function undoDemoMessage(businessId: string, undo: DemoContactUndo): Promise<void> {
+  const { activityId, crm_status, last_contacted_at, demo_sent_at } = undo;
+  const { error } = await supabaseAdmin
+    .from("businesses")
+    .update({ crm_status, last_contacted_at, demo_sent_at })
+    .eq("id", businessId);
+  if (error) throw new Error(error.message);
+
+  const { error: deleteError } = await supabaseAdmin
+    .from("lead_activities")
+    .delete()
+    .eq("id", activityId)
+    .eq("business_id", businessId);
+  if (deleteError) throw new Error(deleteError.message);
 }
 
 const CANDIDATE_PAGE = 1000;

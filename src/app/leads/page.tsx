@@ -14,7 +14,7 @@ interface LeadsPageProps {
     websiteStatus?: string;
     priority?: string;
     crmTab?: string;
-    sortBy?: "score" | "newest" | "demo_viewed";
+    sortBy?: "score" | "newest";
     mobile?: string;
     page?: string;
   }>;
@@ -48,7 +48,6 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
           ? "OPPORTUNITY"
           : undefined,
       followUpDue: activeCrmTab === "follow_ups" ? true : undefined,
-      hasDemo: activeCrmTab === "demos" ? true : undefined,
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
     });
@@ -88,7 +87,6 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
     { label: "Aranacaklar", value: "to_call" },
     { label: "Geri aranacaklar", value: "follow_ups" },
     { label: "Sıcak fırsatlar", value: "opportunities" },
-    { label: "Demolar", value: "demos" },
     { label: "Dışlananlar", value: "excluded" },
   ];
 
@@ -217,16 +215,6 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
                 }`}
               >
                 En yeni
-              </Link>
-              <Link
-                href={buildHref({ sortBy: "demo_viewed" })}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  params.sortBy === "demo_viewed"
-                    ? "bg-white text-slate-950 shadow-xs"
-                    : "text-slate-600 hover:text-slate-950"
-                }`}
-              >
-                Demo açılışı
               </Link>
             </div>
 

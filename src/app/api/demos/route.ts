@@ -3,15 +3,23 @@ import { markDemosDeleted, saveDemo } from "@/services/demo-service";
 import { demoUrl, validateSlug } from "@/lib/demo-slug";
 import { isDemosApiAuthorized } from "@/lib/demos-auth";
 import { isDemoTemplate } from "@/data/demo-templates";
+import { DemoPitch } from "@/types/demo";
 
 // Called by yaytech-demos/scripts/notify.mjs after a push or a cleanup.
-//   { "action": "saved", "leadId": "<uuid>", "slug": "svd-pilates", "template": "pilates" }
+//   { "action": "saved", "leadId": "<uuid>", "slug": "svd-pilates", "template": "pilates",
+//     "pitch": { "name": "SVD Pilates", "short": "…", "detailed": "…", "ask": "…" } }   (pitch is optional)
 //   { "action": "deleted", "slugs": ["svd-pilates"] }
+
+function readPitch(input: unknown): DemoPitch | null {
+  const { name, short, detailed, ask } = (input ?? {}) as Record<string, unknown>;
+  if (typeof name !== "string" || typeof short !== "string" || typeof detailed !== "string") return null;
+  return { name, short, detailed, ask: typeof ask === "string" && ask ? ask : null };
+}
 
 export async function POST(req: NextRequest) {
   if (!isDemosApiAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  let body: { action?: string; leadId?: string; slug?: string; template?: string; slugs?: string[] };
+  let body: { action?: string; leadId?: string; slug?: string; template?: string; slugs?: string[]; pitch?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -27,7 +35,11 @@ export async function POST(req: NextRequest) {
       if (!isDemoTemplate(template)) {
         return NextResponse.json({ error: `Unknown template: ${template}` }, { status: 400 });
       }
-      const demo = await saveDemo(leadId, template, slug, demoUrl(slug));
+      const pitch = body.pitch ? readPitch(body.pitch) : undefined;
+      if (pitch === null) {
+        return NextResponse.json({ error: "pitch needs name, short and detailed" }, { status: 400 });
+      }
+      const demo = await saveDemo(leadId, template, slug, demoUrl(slug), pitch);
       return NextResponse.json({ ok: true, url: demo.demo_url });
     }
 

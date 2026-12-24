@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDashboardData } from "@/services/dashboard-service";
 import { EXCLUSION_REASONS } from "@/types/crm";
-import { DemoFollowUps } from "./demo-follow-ups";
+import { DemoSummary } from "./demo-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +69,7 @@ function formatFollowUpDate(isoString: string): { label: string; isOverdue: bool
 
 export default async function HomePage() {
   const data = await getDashboardData();
-  const { pipeline, demoFollowUps, dueFollowUps, hotQueueLeads, recentActivities } = data;
+  const { pipeline, demoCounts, dueFollowUps, hotQueueLeads, recentActivities } = data;
 
   const todayFormatted = new Intl.DateTimeFormat("tr-TR", {
     weekday: "long",
@@ -99,7 +99,7 @@ export default async function HomePage() {
         </Link>
       </div>
 
-      {demoFollowUps.length > 0 && <DemoFollowUps demos={demoFollowUps} />}
+      <DemoSummary counts={demoCounts} />
 
       {/* 2. Urgent Due Follow-ups Banner */}
       {dueFollowUps.length > 0 && (

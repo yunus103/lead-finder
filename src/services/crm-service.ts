@@ -17,6 +17,11 @@ const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
 const MAX_NO_ANSWER_ATTEMPTS = 3;
 const ACTIVE_QUEUE_STATUSES = ["NEW", "TO_CALL", "QUALIFIED"];
 
+/** A message turns an untouched lead into a contacted one and leaves every later status alone. */
+export function statusAfterMessage(current: CrmStatus): CrmStatus {
+  return ACTIVE_QUEUE_STATUSES.includes(current) ? "CONTACTED" : current;
+}
+
 /** Next day 10:00 Turkey time (UTC+3, no DST). */
 function nextMorningIso(): string {
   const d = new Date();
@@ -275,7 +280,7 @@ export async function logWhatsAppContact(
     .single();
 
   const currentStatus = (business?.crm_status || "NEW") as CrmStatus;
-  const nextStatus: CrmStatus = ACTIVE_QUEUE_STATUSES.includes(currentStatus) ? "CONTACTED" : currentStatus;
+  const nextStatus = statusAfterMessage(currentStatus);
 
   const [updateRes, insertRes] = await Promise.all([
     supabaseAdmin

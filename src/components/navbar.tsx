@@ -12,6 +12,7 @@ export function Navbar() {
     { href: "/", label: "Panel" },
     { href: "/discover", label: "Keşif" },
     { href: "/leads", label: "İşletmeler" },
+    { href: "/demos", label: "Demolar" },
   ];
 
   return (
@@ -26,7 +27,8 @@ export function Navbar() {
               width={190}
               height={42}
               priority
-              className="h-6 sm:h-9 w-auto object-contain"
+              // Phones only have room for the mark at the left of the logo.
+              className="h-6 w-6 object-cover object-left sm:h-9 sm:w-auto sm:object-contain"
             />
           </Link>
 
@@ -41,7 +43,7 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`h-full flex items-center px-2 sm:px-1 text-xs sm:text-sm transition border-b-2 ${
+                  className={`h-full flex items-center px-1.5 sm:px-1 text-xs sm:text-sm transition border-b-2 ${
                     isActive
                       ? "border-slate-950 text-slate-950 font-semibold"
                       : "border-transparent text-slate-500 hover:text-slate-900 font-medium"

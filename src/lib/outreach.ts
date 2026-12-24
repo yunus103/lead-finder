@@ -163,6 +163,14 @@ export function buildWhatsAppMessage(ctx: OutreachContext): string {
   return lines.join("\n");
 }
 
+/** First message for a demo that was saved without its own texts. */
+export function buildDemoIntroMessage(name: string, url: string): string {
+  return [
+    `Merhaba, ${OUTREACH_SENDER.studio}'dan yazıyorum. ${name} için bir web sitesi önizlemesi hazırladım: ${url}`,
+    "Beğenirseniz konuşalım, beğenmezseniz kaldırırım.",
+  ].join("\n");
+}
+
 export interface DemoFollowUpContext {
   name: string;
   category: string | null;
@@ -170,13 +178,17 @@ export interface DemoFollowUpContext {
   viewed: boolean;
 }
 
+/** Google names often carry keywords after a separator: "X Kuaför | Kadıköy Kuaför". */
+export function plainBusinessName(name: string): string {
+  return name.split(/\s+[-–|]\s+/)[0];
+}
+
 /**
  * Follow-up for a demo that was already sent. A viewed demo gets a next step, an unopened one the link
  * again; the text must never say or imply that visits are tracked.
  */
 export function buildDemoFollowUpMessage(ctx: DemoFollowUpContext): string {
-  // Google names often carry keywords after a separator: "X Kuaför | Kadıköy Kuaför".
-  const name = ctx.name.split(/\s+[-–|]\s+/)[0];
+  const name = plainBusinessName(ctx.name);
   const sender = `Merhaba, ben ${OUTREACH_SENDER.studio}'dan ${OUTREACH_SENDER.name}.`;
   if (ctx.viewed) {
     return [

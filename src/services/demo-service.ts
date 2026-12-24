@@ -1,10 +1,14 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { buildDemoPrompt } from "@/lib/demo-prompt";
-import { pickAngle } from "@/lib/outreach";
+import { summarizeDemoViews } from "@/lib/demo-views";
+import { slugFromName, validateSlug } from "@/lib/demo-slug";
+import { getPhoneInfo, pickAngle } from "@/lib/outreach";
+import { matchDemoTemplate } from "@/data/demo-templates";
 import { getBusinessWithSources } from "./business-service";
 import { getLatestWebsiteAudit } from "./website-service";
 import { fetchPlaceDetails, PlaceDetails } from "./discovery/providers/google-maps-provider";
-import { DemoAction, DemoView } from "@/types/demo";
+import { Business } from "@/types/business";
+import { DemoAction, DemoFollowUp, DemoView, DemoViewStat } from "@/types/demo";
 
 export type DemoFields = {
   demo_template: string | null;
@@ -22,17 +26,22 @@ const DEMO_FIELDS =
 
 /**
  * Builds the agent prompt. Hours and reviews come live from Google; if that call fails
- * the prompt is still returned without them, with a warning.
+ * the prompt is still returned without them, with a warning. Without a slug the lead's current
+ * one is used, or one derived from the name.
  */
 export async function createDemoPrompt(
   businessId: string,
   templateId: string,
-  slug: string
+  requestedSlug?: string
 ): Promise<{ prompt: string; warning: string | null }> {
   const [data, audit] = await Promise.all([getBusinessWithSources(businessId), getLatestWebsiteAudit(businessId)]);
   if (!data) throw new Error("İşletme bulunamadı.");
 
   const { business, sources } = data;
+  const slug = requestedSlug || business.demo_slug || slugFromName(business.name);
+  const slugError = validateSlug(slug);
+  if (slugError) throw new Error(`${slug}: ${slugError}`);
+
   const mapsSource = sources.find((s) => s.provider === "google_maps");
 
   let details: PlaceDetails | null = null;
@@ -129,6 +138,86 @@ export async function getDemoViews(businessId: string, slug: string): Promise<De
     .limit(200);
   if (error) throw new Error(error.message);
   return data;
+}
+
+const FOLLOW_UP_AFTER_MS = 5 * 24 * 60 * 60 * 1000;
+
+/**
+ * Sent demos waiting for a follow-up, most interested first: opened since the last contact, or no
+ * contact for five days. Leads excluded as unreachable by phone stay in, because the demo reached them.
+ */
+export async function getDemosToFollowUp(): Promise<DemoFollowUp[]> {
+  const { data, error } = await supabaseAdmin
+    .from("businesses")
+    .select(
+      "id, name, category, phone, demo_url, demo_slug, demo_sent_at, last_contacted_at, is_excluded, demo_views(slug, country, duration_seconds, actions, created_at)"
+    )
+    .not("demo_url", "is", null)
+    .not("demo_sent_at", "is", null)
+    .is("demo_deleted_at", null)
+    .not("crm_status", "in", '("WON","LOST")')
+    .or("is_excluded.eq.false,exclusion_reason.eq.invalid_number");
+  if (error) throw new Error(error.message);
+
+  type Row = Pick<DemoFollowUp, "id" | "name" | "category" | "phone" | "demo_url" | "demo_sent_at"> & {
+    demo_slug: string;
+    last_contacted_at: string | null;
+    is_excluded: boolean;
+    demo_views: DemoViewStat[];
+  };
+
+  return (data as Row[])
+    .map(({ demo_slug, last_contacted_at, is_excluded, demo_views, ...lead }) => {
+      const interest = summarizeDemoViews(demo_views, demo_slug);
+      const lastContact = Math.max(Date.parse(lead.demo_sent_at), last_contacted_at ? Date.parse(last_contacted_at) : 0);
+      const viewedSinceContact = !!interest.lastViewedAt && Date.parse(interest.lastViewedAt) > lastContact;
+      const isDue = viewedSinceContact || Date.now() - lastContact > FOLLOW_UP_AFTER_MS;
+      return { isDue, demo: { ...lead, unreachable: is_excluded, interest } };
+    })
+    .filter((r) => r.isDue)
+    .map((r) => r.demo)
+    .sort(
+      (a, b) =>
+        b.interest.score - a.interest.score ||
+        (b.interest.lastViewedAt ?? "").localeCompare(a.interest.lastViewedAt ?? "")
+    );
+}
+
+const CANDIDATE_PAGE = 1000;
+
+export type DemoCandidate = Pick<
+  Business,
+  "id" | "name" | "category" | "district" | "phone" | "rating" | "review_count" | "website_status"
+>;
+
+/**
+ * Best untouched leads for a template, for the agent that prepares demos overnight. The template match
+ * runs here instead of in SQL because Postgres does not lowercase Turkish letters reliably.
+ */
+export async function getDemoCandidates(templateId: string, limit: number): Promise<DemoCandidate[]> {
+  const found: DemoCandidate[] = [];
+  for (let from = 0; found.length < limit; from += CANDIDATE_PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from("businesses")
+      .select("id, name, category, district, phone, rating, review_count, website_status")
+      .eq("is_excluded", false)
+      .eq("crm_status", "NEW")
+      .in("website_status", ["NO_WEBSITE", "UNREACHABLE"])
+      .or("demo_url.is.null,demo_deleted_at.not.is.null")
+      // Sending a demo leaves the status at NEW; a lead that already got one is not a fresh candidate.
+      .is("demo_sent_at", null)
+      .order("review_count", { ascending: false })
+      .order("rating", { ascending: false, nullsFirst: false })
+      .order("id")
+      .range(from, from + CANDIDATE_PAGE - 1);
+    if (error) throw new Error(error.message);
+
+    found.push(
+      ...data.filter((b) => matchDemoTemplate(b.category)?.id === templateId && getPhoneInfo(b.phone).whatsappNumber)
+    );
+    if (data.length < CANDIDATE_PAGE) break;
+  }
+  return found.slice(0, limit);
 }
 
 export type DemoViewEvent =

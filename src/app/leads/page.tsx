@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getBusinesses } from "@/services/business-service";
 import { NewLeadDialog } from "./new-lead-dialog";
 
+import { summarizeDemoViews } from "@/lib/demo-views";
 import { CRM_STATUS_CONFIG, CrmStatus } from "@/types/crm";
 
 export const dynamic = "force-dynamic";
@@ -317,6 +318,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
                 {businesses.map((b) => {
                   const statusCfg = CRM_STATUS_CONFIG[b.crm_status as CrmStatus] || CRM_STATUS_CONFIG.NEW;
                   const isFollowUpDue = b.next_follow_up_at && new Date(b.next_follow_up_at) <= new Date();
+                  const demoInterest = summarizeDemoViews(b.demo_views ?? [], b.demo_slug);
 
                   return (
                     <tr key={b.id} className="hover:bg-slate-50/60 transition group">
@@ -344,14 +346,14 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
                           {b.demo_url && !b.demo_deleted_at && (
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded font-bold border ${
-                                b.demo_last_viewed_at
+                                demoInterest.lastViewedAt
                                   ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                                   : "bg-slate-100 text-slate-600 border-slate-200"
                               }`}
-                              title={b.demo_last_viewed_at ? new Date(b.demo_last_viewed_at).toLocaleString("tr-TR") : undefined}
+                              title={demoInterest.lastViewedAt ? new Date(demoInterest.lastViewedAt).toLocaleString("tr-TR") : undefined}
                             >
-                              {b.demo_last_viewed_at
-                                ? `Demo ${b.demo_view_count}× açıldı · ${new Date(b.demo_last_viewed_at).toLocaleDateString("tr-TR")}`
+                              {demoInterest.lastViewedAt
+                                ? `Demo ${demoInterest.visits}× açıldı · ${new Date(demoInterest.lastViewedAt).toLocaleDateString("tr-TR")}`
                                 : b.demo_sent_at
                                 ? "Demo gönderildi"
                                 : "Demo hazır"}

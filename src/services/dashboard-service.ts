@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase";
+import { getDemosToFollowUp } from "./demo-service";
 import { CrmStatus } from "@/types/crm";
+import { DemoFollowUp } from "@/types/demo";
 
 export interface DashboardData {
   pipeline: {
@@ -14,6 +16,7 @@ export interface DashboardData {
     excluded: number;
     hotUntouchedCount: number;
   };
+  demoFollowUps: DemoFollowUp[];
   dueFollowUps: Array<{
     id: string;
     name: string;
@@ -53,8 +56,8 @@ export interface DashboardData {
 export async function getDashboardData(): Promise<DashboardData> {
   const nowIso = new Date().toISOString();
 
-  // Fetch minimal stats columns, top due follow-ups, hot queue leads, and recent activities concurrently
-  const [statsRes, dueRes, hotRes, actRes] = await Promise.all([
+  // Fetch minimal stats columns, top due follow-ups, hot queue leads, recent activities and demo follow-ups concurrently
+  const [statsRes, dueRes, hotRes, actRes, demoFollowUps] = await Promise.all([
     // Minimal columns for pipeline metrics
     supabaseAdmin
       .from("businesses")
@@ -85,6 +88,12 @@ export async function getDashboardData(): Promise<DashboardData> {
       .select("id, business_id, type, outcome, content, created_at, businesses(name, phone)")
       .order("created_at", { ascending: false })
       .limit(8),
+
+    // A failure here must not take the whole home page down
+    getDemosToFollowUp().catch((error: unknown) => {
+      console.error("demo follow-ups:", error);
+      return [];
+    }),
   ]);
 
   const rows = statsRes.data || [];
@@ -171,6 +180,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       excluded,
       hotUntouchedCount,
     },
+    demoFollowUps,
     dueFollowUps: (dueRes.data || []) as DashboardData["dueFollowUps"],
     hotQueueLeads: (hotRes.data || []) as DashboardData["hotQueueLeads"],
     recentActivities: formattedActivities,

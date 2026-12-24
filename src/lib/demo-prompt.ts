@@ -29,7 +29,7 @@ const ANGLE_TEXT: Record<Angle, string> = {
   mobile: "mevcut site mobil uyumlu değil.",
   outdated: "mevcut site uzun süredir güncellenmemiş görünüyor.",
   slow: "mevcut site mobilde yavaş açılıyor (Google PageSpeed puanı düşük).",
-  generic: "mevcut site var, belirgin bir sorun yok; daha modern ve mobil odaklı bir alternatif olarak sunulacak.",
+  generic: "mevcut site var, belirgin bir sorun yok; telefonda daha rahat kullanılan bir alternatif olarak sunulacak.",
 };
 
 /** "Ayşe Kaya" → "Ayşe K.", as TEMPLATE.md asks. */
@@ -52,6 +52,8 @@ export function buildDemoPrompt(input: DemoPromptInput): string {
   const reviews = (details?.reviews ?? [])
     .filter((r) => r.rating >= MIN_REVIEW_RATING && r.text)
     .slice(0, MAX_REVIEWS);
+  // A rating of 0 means Google sent none.
+  const complaints = (details?.reviews ?? []).filter((r) => r.rating > 0 && r.rating < MIN_REVIEW_RATING && r.text);
 
   const facts: Line[] = [
     `- Ad: ${b.name}`,
@@ -85,6 +87,10 @@ export function buildDemoPrompt(input: DemoPromptInput): string {
     [`İşletme (lead-finder, leadId: ${b.id}):`, ...facts],
     hours.length > 0 && ["Açılış saatleri (Google):", ...hours.map((h) => `- ${h}`)],
     reviews.length > 0 && ["Google yorumları (gerçek, Google'dan):", ...reviews.map(reviewLine)],
+    complaints.length > 0 && [
+      "Yorumlarda geçen şikayetler (siteye yazma; satış açısı ve highlight için kullan):",
+      ...complaints.map(reviewLine),
+    ],
     [
       `Satış açısı: ${ANGLE_TEXT[angle]}`,
       notes && `Notlar: ${notes}`,

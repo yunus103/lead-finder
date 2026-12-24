@@ -1,22 +1,15 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { markDemosDeleted, saveDemo } from "@/services/demo-service";
 import { demoUrl, validateSlug } from "@/lib/demo-slug";
-import { DEMO_TEMPLATES } from "@/data/demo-templates";
+import { isDemosApiAuthorized } from "@/lib/demos-auth";
+import { isDemoTemplate } from "@/data/demo-templates";
 
 // Called by yaytech-demos/scripts/notify.mjs after a push or a cleanup.
 //   { "action": "saved", "leadId": "<uuid>", "slug": "svd-pilates", "template": "pilates" }
 //   { "action": "deleted", "slugs": ["svd-pilates"] }
 
-function isAuthorized(req: NextRequest): boolean {
-  const expected = process.env.DEMOS_API_TOKEN;
-  const given = req.headers.get("authorization")?.replace(/^Bearer /, "") || "";
-  if (!expected || given.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
-}
-
 export async function POST(req: NextRequest) {
-  if (!isAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isDemosApiAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   let body: { action?: string; leadId?: string; slug?: string; template?: string; slugs?: string[] };
   try {
@@ -31,7 +24,7 @@ export async function POST(req: NextRequest) {
       if (!leadId || !slug || validateSlug(slug)) {
         return NextResponse.json({ error: "leadId and a valid slug are required" }, { status: 400 });
       }
-      if (!template || !DEMO_TEMPLATES.some((t) => t.id === template)) {
+      if (!isDemoTemplate(template)) {
         return NextResponse.json({ error: `Unknown template: ${template}` }, { status: 400 });
       }
       const demo = await saveDemo(leadId, template, slug, demoUrl(slug));

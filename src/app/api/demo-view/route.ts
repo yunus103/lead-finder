@@ -9,7 +9,7 @@ import { DemoAction } from "@/types/demo";
 
 const ORIGIN_RE = /^https:\/\/([a-z0-9-]+)\.yaytechstudio\.com$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ACTIONS: DemoAction[] = ["whatsapp", "call", "maps", "instagram"];
+const ACTIONS: DemoAction[] = ["whatsapp", "call", "maps", "instagram", "booking", "panel"];
 
 interface Beacon {
   t?: string;

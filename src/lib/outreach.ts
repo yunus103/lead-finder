@@ -1,4 +1,5 @@
 import { WebsiteStatus } from "@/types/business";
+import { matchDemoTemplate } from "@/data/demo-templates";
 import { AuditFields, auditHealth, isOutdatedYear } from "./site-analysis";
 
 // Edit these to change how you introduce yourself in every generated message.
@@ -87,8 +88,11 @@ export function pickAngle(ctx: OutreachContext): Angle {
 }
 
 function benefitFor(category: string | null): string {
+  const template = matchDemoTemplate(category);
+  if (template) return template.benefit;
+
   const c = (category || "").toLocaleLowerCase("tr");
-  if (/diş|klinik|doktor|hekim|veteriner|diyetisyen|psikolog|fizyoterap|güzellik|kuaför|berber|salon|estetik|spa|masaj|tırnak|lazer|pilates|yoga/.test(c)) {
+  if (/diş|klinik|doktor|hekim|veteriner|diyetisyen|psikolog|fizyoterap|salon|estetik|spa|masaj|lazer/.test(c)) {
     return "randevu";
   }
   if (/restoran|restaurant|kafe|cafe|kahve|pastane|fırın|lokanta|meyhane|pizza|burger|döner|kebap|balık/.test(c)) {
@@ -157,6 +161,33 @@ export function buildWhatsAppMessage(ctx: OutreachContext): string {
   lines.push(offer(ctx, angle));
   lines.push("Uygun olursa size özel kısa bir örnek hazırlayıp göndereyim mi?");
   return lines.join("\n");
+}
+
+export interface DemoFollowUpContext {
+  name: string;
+  category: string | null;
+  demoUrl: string;
+  viewed: boolean;
+}
+
+/**
+ * Follow-up for a demo that was already sent. A viewed demo gets a next step, an unopened one the link
+ * again; the text must never say or imply that visits are tracked.
+ */
+export function buildDemoFollowUpMessage(ctx: DemoFollowUpContext): string {
+  // Google names often carry keywords after a separator: "X Kuaför | Kadıköy Kuaför".
+  const name = ctx.name.split(/\s+[-–|]\s+/)[0];
+  const sender = `Merhaba, ben ${OUTREACH_SENDER.studio}'dan ${OUTREACH_SENDER.name}.`;
+  if (ctx.viewed) {
+    return [
+      `${sender} ${name} için hazırladığım örnek siteyi göndermiştim: ${ctx.demoUrl}`,
+      `Kendi fotoğraflarınızı ekleyip müşterilerinizin ${benefitFor(ctx.category)} için yazacağı bölümü size göre düzenleyebilirim. Değişmesini istediğiniz bir yer var mı?`,
+    ].join("\n");
+  }
+  return [
+    `${sender} ${name} için bir örnek site hazırlamıştım, linki tekrar bırakıyorum: ${ctx.demoUrl}`,
+    "Uygun olduğunuzda telefondan bakabilirsiniz. Fikrinizi yazarsanız sevinirim, ihtiyacınız yoksa da sorun değil.",
+  ].join("\n");
 }
 
 /** Spoken opening for a cold call — same observation, phrased for the phone. */

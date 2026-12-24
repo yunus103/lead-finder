@@ -37,6 +37,8 @@ export interface Business {
   demo_view_count?: number;
   demo_last_viewed_at?: string | null;
   demo_deleted_at?: string | null;
+  /** Only embedded by the lead list. demo_view_count and demo_last_viewed_at also count link checkers. */
+  demo_views?: import("./demo").DemoViewStat[];
   created_at: string;
   updated_at: string;
 }

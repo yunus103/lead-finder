@@ -41,6 +41,8 @@ export const SECTOR_PRESETS: SectorCategoryGroup[] = [
       { id: "construction", label: "İnşaat & Taahhüt Firmaları", searchTerm: "İnşaat Firması" },
       { id: "real_estate", label: "Gayrimenkul Danışmanlığı & Emlak", searchTerm: "Gayrimenkul Danışmanlığı" },
       { id: "landscape", label: "Peyzaj & Bahçe Tasarımı", searchTerm: "Peyzaj Mimarlığı" },
+      { id: "renovation", label: "Ev Tadilat & Dekorasyon", searchTerm: "Ev Tadilat" },
+      { id: "kitchen_cabinets", label: "Mutfak Dolabı & Banyo", searchTerm: "Mutfak Dolabı" },
     ],
   },
   {
@@ -48,6 +50,7 @@ export const SECTOR_PRESETS: SectorCategoryGroup[] = [
     presets: [
       { id: "beauty_center", label: "Güzellik Merkezleri & Epilasyon", searchTerm: "Güzellik Merkezi" },
       { id: "hairdresser", label: "Kuaför & Saç Tasarım", searchTerm: "Kuaför" },
+      { id: "barber", label: "Berber & Erkek Kuaförü", searchTerm: "Berber" },
       { id: "spa_massage", label: "Spa & Masaj Merkezleri", searchTerm: "Spa Merkezi" },
       { id: "tattoo", label: "Dövme & Piercing Stüdyoları", searchTerm: "Dövme Stüdyosu" },
     ],
@@ -58,8 +61,17 @@ export const SECTOR_PRESETS: SectorCategoryGroup[] = [
       { id: "car_service", label: "Oto Servis & Mekanik Bakım", searchTerm: "Oto Servis" },
       { id: "car_expertise", label: "Oto Ekspertiz Merkezleri", searchTerm: "Oto Ekspertiz" },
       { id: "car_detailing", label: "Oto Detailing & Pasta Cila", searchTerm: "Oto Detailing" },
+      { id: "ppf_ceramic", label: "PPF & Seramik Kaplama", searchTerm: "PPF Seramik Kaplama" },
       { id: "rent_a_car", label: "Araç Kiralama (Rent a Car)", searchTerm: "Rent a Car" },
       { id: "towing", label: "Çekici & Yol Yardım", searchTerm: "Oto Çekici" },
+    ],
+  },
+  {
+    groupName: "Düğün & Organizasyon",
+    presets: [
+      { id: "wedding_hall", label: "Düğün Salonları", searchTerm: "Düğün Salonu" },
+      { id: "garden_wedding", label: "Kır Düğünü Mekanları", searchTerm: "Kır Düğünü Mekanı" },
+      { id: "event_company", label: "Organizasyon Firmaları", searchTerm: "Organizasyon Firması" },
     ],
   },
   {

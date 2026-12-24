@@ -14,7 +14,7 @@ interface WhatsAppComposerProps {
 }
 
 /**
- * Editable first-contact message. Opening WhatsApp logs the message to the activity timeline.
+ * Editable outreach message (first contact or follow-up). Opening WhatsApp logs the message to the activity timeline.
  */
 export function WhatsAppComposer({ businessId, whatsappNumber, initialMessage, onSent, onClose }: WhatsAppComposerProps) {
   const [message, setMessage] = useState(initialMessage);

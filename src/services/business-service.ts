@@ -288,7 +288,7 @@ export async function getBusinesses(options?: {
 }): Promise<{ businesses: Business[]; total: number }> {
   let query = supabaseAdmin
     .from("businesses")
-    .select("*", { count: "exact" });
+    .select("*, demo_views(slug, country, duration_seconds, actions, created_at)", { count: "exact" });
 
   if (options?.sortBy === "newest") {
     query = query.order("created_at", { ascending: false });

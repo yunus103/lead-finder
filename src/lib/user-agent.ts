@@ -1,6 +1,9 @@
 // Coarse, dependency-free UA parsing: enough to tell "iPhone Safari" from "Windows Chrome".
 
-const BOT_UA = /bot|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|^WhatsApp\//i;
+// "externalhit|externalagent|externalfetcher" are Meta's link previews and crawlers; "preview" covers Skype,
+// Teams, Snapchat and Google. Checkers that pose as a normal browser are handled in demo-views.ts.
+const BOT_UA =
+  /bot|crawl|spider|slurp|headless|lighthouse|externalhit|externalagent|externalfetcher|facebookcatalog|preview|google-(?:inspectiontool|pagerenderer|read-aloud)|googleother|vercel-screenshot|^WhatsApp\/|^Viber\//i;
 
 export function isBotUserAgent(ua: string): boolean {
   return !ua || BOT_UA.test(ua);

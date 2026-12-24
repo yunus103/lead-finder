@@ -21,6 +21,7 @@ export const SECTOR_PRESETS: SectorCategoryGroup[] = [
       { id: "psychology", label: "Psikolog & Psikoterapi", searchTerm: "Psikolog Ofisi" },
       { id: "dietitian", label: "Diyetisyen & Beslenme Danışmanlığı", searchTerm: "Diyetisyen" },
       { id: "veterinary", label: "Veteriner Klinikleri", searchTerm: "Veteriner Kliniği" },
+      { id: "pet_grooming", label: "Pet Kuaför & Otel", searchTerm: "Pet Kuaför" },
     ],
   },
   {
@@ -43,6 +44,8 @@ export const SECTOR_PRESETS: SectorCategoryGroup[] = [
       { id: "landscape", label: "Peyzaj & Bahçe Tasarımı", searchTerm: "Peyzaj Mimarlığı" },
       { id: "renovation", label: "Ev Tadilat & Dekorasyon", searchTerm: "Ev Tadilat" },
       { id: "kitchen_cabinets", label: "Mutfak Dolabı & Banyo", searchTerm: "Mutfak Dolabı" },
+      { id: "glass_balcony", label: "Cam Balkon & Veranda", searchTerm: "Cam Balkon" },
+      { id: "pvc_windows", label: "PVC Pencere", searchTerm: "Pimapen Pencere" },
     ],
   },
   {
@@ -81,6 +84,15 @@ export const SECTOR_PRESETS: SectorCategoryGroup[] = [
       { id: "cafe", label: "Cafe & Kahve Dükkanları", searchTerm: "Cafe" },
       { id: "bakery", label: "Pastane & Fırınlar", searchTerm: "Pastane" },
       { id: "catering", label: "Catering & Toplu Yemek", searchTerm: "Catering Firması" },
+      { id: "custom_cakes", label: "Butik Pasta", searchTerm: "Butik Pasta" },
+    ],
+  },
+  {
+    groupName: "Spor",
+    presets: [
+      { id: "football_pitch", label: "Halı Saha", searchTerm: "Halı Saha" },
+      { id: "gym", label: "Spor Salonu & Fitness", searchTerm: "Spor Salonu" },
+      { id: "martial_arts", label: "Dövüş Sporları", searchTerm: "Taekwondo Boks Kursu" },
     ],
   },
   {
@@ -101,6 +113,9 @@ export const SECTOR_PRESETS: SectorCategoryGroup[] = [
       { id: "plumber", label: "Tesisat & Su Tesisatı", searchTerm: "Su Tesisatçısı" },
       { id: "moving", label: "Evden Eve Nakliyat", searchTerm: "Evden Eve Nakliyat" },
       { id: "cleaning", label: "Temizlik Şirketleri", searchTerm: "Temizlik Şirketi" },
+      { id: "upholstery_cleaning", label: "Koltuk Yıkama", searchTerm: "Koltuk Yıkama" },
+      { id: "carpet_cleaning", label: "Halı Yıkama", searchTerm: "Halı Yıkama" },
+      { id: "appliance_repair", label: "Beyaz Eşya Servisi", searchTerm: "Beyaz Eşya Servisi" },
     ],
   },
 ];

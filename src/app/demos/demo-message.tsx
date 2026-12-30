@@ -10,7 +10,10 @@ interface DemoMessageProps {
   onMessage: (message: string, channel: "whatsapp" | "other") => void;
 }
 
-/** Follow-ups have one text; a first message has a short and a detailed one when the demo brought them. */
+/**
+ * First contact: the short and detailed texts the demo brought. After that: the follow-up, preceded by the
+ * detailed text when the first message went out without the link.
+ */
 function messageOptions(demo: DemoItem): { label: string; text: string }[] {
   const name = demo.demo_pitch?.name ?? plainBusinessName(demo.name);
   if (demo.demo_sent_at) {
@@ -20,7 +23,10 @@ function messageOptions(demo: DemoItem): { label: string; text: string }[] {
       demoUrl: demo.demo_url,
       viewed: demo.interest.visits > 0,
     });
-    return [{ label: "Takip", text }];
+    const followUp = { label: "Takip", text };
+    const pitch = demo.demo_pitch;
+    if (!pitch || pitch.short.includes(demo.demo_url)) return [followUp];
+    return [{ label: "Linkli mesaj", text: pitch.detailed }, followUp];
   }
   if (!demo.demo_pitch) return [{ label: "Kısa", text: buildDemoIntroMessage(name, demo.demo_url) }];
   return [

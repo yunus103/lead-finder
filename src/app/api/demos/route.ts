@@ -1,11 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
-import { markDemosDeleted, saveDemo } from "@/services/demo-service";
+import { getDemos, markDemosDeleted, saveDemo } from "@/services/demo-service";
+import { demoStage } from "@/lib/demo-views";
 import { demoUrl, validateSlug } from "@/lib/demo-slug";
 import { isDemosApiAuthorized } from "@/lib/demos-auth";
 import { isDemoTemplate } from "@/data/demo-templates";
 import { DemoPitch } from "@/types/demo";
 
-// Called by yaytech-demos/scripts/notify.mjs after a push or a cleanup.
+// GET → { demos: [...] }: how every demo is doing, so the agent that builds new ones can learn from it.
+export async function GET(req: NextRequest) {
+  if (!isDemosApiAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  try {
+    const demos = (await getDemos()).map((demo) => ({
+      name: demo.name,
+      template: demo.demo_template,
+      district: demo.district,
+      url: demo.demo_url,
+      stage: demoStage(demo),
+      status: demo.crm_status,
+      createdAt: demo.demo_created_at,
+      sentAt: demo.demo_sent_at,
+      visits: demo.interest.visits,
+      longestSeconds: demo.interest.longestSeconds,
+      actions: demo.interest.strongActions,
+      firstMessage: demo.demo_pitch?.short ?? null,
+    }));
+    return NextResponse.json({ demos });
+  } catch (error: unknown) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+  }
+}
+
+// POST is called by yaytech-demos/scripts/notify.mjs after a push or a cleanup.
 //   { "action": "saved", "leadId": "<uuid>", "slug": "svd-pilates", "template": "pilates",
 //     "pitch": { "name": "SVD Pilates", "short": "…", "detailed": "…", "ask": "…" } }   (pitch is optional)
 //   { "action": "deleted", "slugs": ["svd-pilates"] }

@@ -197,7 +197,7 @@ export function buildDemoFollowUpMessage(ctx: DemoFollowUpContext): string {
     ].join("\n");
   }
   return [
-    `${sender} ${name} için bir örnek site hazırlamıştım, linki tekrar bırakıyorum: ${ctx.demoUrl}`,
+    `${sender} ${name} için bir örnek site hazırlamıştım, linki burada: ${ctx.demoUrl}`,
     "Uygun olduğunuzda telefondan bakabilirsiniz. Fikrinizi yazarsanız sevinirim, ihtiyacınız yoksa da sorun değil.",
   ].join("\n");
 }

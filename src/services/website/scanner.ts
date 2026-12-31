@@ -1,3 +1,5 @@
+import { Resolver, lookup as systemLookup } from "node:dns";
+import type { LookupFunction } from "node:net";
 import * as cheerio from "cheerio";
 import { Agent, fetch as undiciFetch } from "undici";
 import { AuditStatus, SiteHealth, SslIssue, WebsiteScanResult } from "@/types/website";
@@ -15,11 +17,24 @@ const REQUEST_HEADERS = {
   "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
 };
 
-const strictAgent = new Agent({ connect: { timeout: SCAN_TIMEOUT_MS } });
+// The default dns.lookup runs on libuv's 4 threads: a few dead domains in a batch block it
+// and every other site in that batch times out. The Resolver does not use those threads.
+const resolver = new Resolver({ timeout: 2500, tries: 2 });
+
+const lookup: LookupFunction = (hostname, options, callback) => {
+  resolver.resolve4(hostname, (error, addresses) => {
+    // IPv6-only hosts, or a network without direct DNS access: let the system resolver decide.
+    if (error) return systemLookup(hostname, options, callback);
+    if (options.all) return callback(null, addresses.map((address) => ({ address, family: 4 })));
+    callback(null, addresses[0], 4);
+  });
+};
+
+const strictAgent = new Agent({ connect: { timeout: SCAN_TIMEOUT_MS, lookup } });
 // Used only after a TLS failure: lets us read sites whose certificate a real browser
 // would still accept (incomplete chain) or show with a warning (expired/invalid).
 const insecureAgent = new Agent({
-  connect: { timeout: SCAN_TIMEOUT_MS, rejectUnauthorized: false },
+  connect: { timeout: SCAN_TIMEOUT_MS, lookup, rejectUnauthorized: false },
 });
 
 const CHAIN_ERROR_CODES = new Set([
